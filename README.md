@@ -12,38 +12,33 @@ Notebook-based face and eye analysis experiments using MediaPipe and L2CS-Net. T
 | [`part2_iris_analysis.ipynb`](part2_iris_analysis.ipynb) | Iris analysis and distance estimation | Pinhole-camera geometry, iris ellipse fitting, depth estimation |
 | [`part3_gaze_estimation.ipynb`](part3_gaze_estimation.ipynb) | Gaze estimation | L2CS-Net inference plus landmark-derived regression features |
 
-## Scope
+## Check evaluation on CPU
 
-- **Landmark extraction** for face / eye regions
-- **Blink-related signals** from MediaPipe blendshape outputs
-- **Camera-to-eye distance estimation** from iris size and camera geometry
-- **Ellipse fitting** with both parametric and SVD-based approaches
-- **Gaze-direction estimation** using landmark features and PyTorch regression models
+Start in the repository root with Python 3.12. The checks use synthetic tensors to verify split isolation, prediction order and label matching. They require no face images or model downloads.
 
-## Environment
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-check.txt
+python -m unittest -v test_gaze_validation
+```
 
-- Python 3.8+
-- Google Colab or Jupyter Notebook
-- Core packages:
-  - `mediapipe`, `opencv-python`, `matplotlib`, `numpy`, `Pillow`
-  - `torch`, `torchvision`, `scikit-learn`
-  - [`l2cs`](https://github.com/Ahmednull/L2CS-Net) for Part 3
+## Run the notebooks
 
-## Running the notebooks
+Install `requirements-notebooks.txt` in the same environment and run `jupyter lab`. Place your PNG files in `images/`. The original illustration grids index 19 images. The setup cell fetches the Face Landmarker task if the file is missing. For the optional L2CS section of Part 3, install [L2CS-Net](https://github.com/Ahmednull/L2CS-Net) and supply a trusted `L2CSNet_gaze360.pkl`. Skip that section to use only the landmark regressors.
 
-1. Open the target notebook in Google Colab or Jupyter.
-2. Install the notebook-specific dependencies from the setup cells.
-3. Place the required sample face images in the working directory.
-4. Execute the notebook from top to bottom.
+The notebooks use MediaPipe 0.10.21 for its legacy drawing API. Some Apple Silicon installations report an x86_64 wheel tag even when the native module contains an arm64 slice. To check that your Python environment can import the required API, run `python -c "from mediapipe import solutions, Image"`.
 
-Each notebook is designed to stand on its own, but the intended progression is:
+Part 3 reads a local `labels.csv` with one row per image, matched by filename. Direction 0 means center. Directions 1 through 8 run clockwise from up. For example, the following three rows show two subjects.
 
-`landmarks → iris geometry → gaze estimation`
+```csv
+filename,direction,group
+1.png,0,A
+2.png,3,A
+3.png,7,B
+```
 
-## Notes
-
-- This repository is best treated as an **experimental notebook collection**, not a packaged library.
-- Part 3 depends on external L2CS-Net assets and may require additional setup beyond the notebook itself.
+Use the same group ID for every image of one subject. At least two groups are required when the column is present. Omit it to split by image only. The linear and nonlinear models share the same deterministic folds, with each image held out once. The original 19 labels cover only five directions. These experiments cannot establish accuracy across all nine directions.
 
 ## References
 

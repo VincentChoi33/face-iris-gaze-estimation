@@ -2,6 +2,8 @@
 
 Three notebooks take you from facial landmarks to iris geometry and gaze prediction. You can also check how Part 3 separates subjects using synthetic data on a CPU.
 
+A [lookup control](#can-the-same-person-appear-on-both-sides-of-a-split) shows why a perfect score can be a warning.
+
 ![Four synthetic subjects are evaluated one at a time. Each subject supplies three samples.](docs/subject-splits.svg)
 
 ## Try the evaluation without images
@@ -23,6 +25,37 @@ python -m unittest -v test_gaze_validation
 Each fictional subject has three offsets representing left, center and right. For each held-out subject, a nearest-neighbour rule uses only the other three subjects' offsets. The CSV rows are reversed to check that labels still match by filename.
 
 The demo should report `12 rows checked once | 0 shared subjects per fold`. This checks the split and prediction order. It does not measure real gaze accuracy. To regenerate the diagram, run `python demo_gaze.py --svg > subject-splits.svg`.
+
+## Can the same person appear on both sides of a split?
+
+Run this CPU check in the environment above.
+
+```bash
+python demo_gaze.py --check-groups
+```
+
+Four invented IDs each appear three times. A lookup table can only repeat
+a label it has seen for that ID. **Zero hits are expected** when
+an entire subject is held out. This control uses no gaze features.
+
+| Split | Test rows with an ID seen in training | Lookup hits |
+| --- | ---: | ---: |
+| Leave one image out (control) | 12/12 | 12/12 |
+| Leave one subject out, Python list | 0/12 | 0/12 |
+| Leave one subject out, PyTorch tensor | 0/12 | 0/12 |
+
+The CSV reader already returned text IDs. A separate issue affected direct
+calls to `held_out_predictions`. Iterating a tensor produced distinct tensor
+objects even when IDs had the same value. The splitter now groups scalar
+values before counting subjects or assigning folds. With seed 42 and four
+folds on the synthetic example, the old tensor path let the lookup identify
+all 12 test rows. The same IDs in a Python list yielded zero hits.
+
+Pass one ID per row as nonempty text or finite numbers. Do not mix text
+and numeric IDs. Numeric tensors may have shape `[N]` or `[N, 1]`. Use integer
+IDs for exact integer identity and keep leading-zero IDs as text. Surrounding
+whitespace is stripped from text. Omitting `groups` selects an image split.
+The check cannot tell whether different IDs really belong to one person.
 
 ## Notebook guide
 

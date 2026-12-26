@@ -41,10 +41,46 @@ def print_svg(folds):
     print('</g></svg>')
 
 
+def check_groups():
+    """Use an intentionally useless rule on four invented IDs, with no face data."""
+    subjects = [0, 1, 2, 3] * 3
+    keys = torch.tensor(subjects)
+    # Each ID has an arbitrary class. Class zero is reserved for unseen IDs.
+    labels = torch.nn.functional.one_hot(keys + 1, num_classes=5).float()
+    unseen = torch.eye(5)[0]
+    print("Synthetic ID lookup | 4 IDs x 3 rows | no gaze features")
+    print("Split                     Rows with seen ID   Lookup hits")
+    overlap = []
+
+    def remember(train, held_out):
+        train_ids, train_labels = train.dataset.tensors
+        lookup = dict(zip(train_ids.tolist(), train_labels))
+        overlap.extend(key in lookup for key in held_out.tolist())
+        return torch.stack([lookup.get(key, unseen) for key in held_out.tolist()])
+
+    for name, groups, folds, expected in (
+        ("Image only (control)", None, 12, 12),
+        ("Subject ID list", subjects, 4, 0),
+        ("Subject ID tensor", keys, 4, 0),
+    ):
+        overlap.clear()
+        scores = held_out_predictions(keys, labels, remember, groups=groups, folds=folds)
+        hits = int((scores.argmax(1) == labels.argmax(1)).sum())
+        print(f"{name:25} {sum(overlap):2}/12               {hits:2}/12")
+        if len(overlap) != len(subjects) or sum(overlap) != expected or hits != expected:
+            raise RuntimeError(f"Unexpected subject overlap or lookup result: {name}")
+    print("An unseen ID has no lookup entry. Zero subject-split hits are expected.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--svg", action="store_true", help="Write the fold diagram to stdout")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--svg", action="store_true", help="Write the fold diagram to stdout")
+    modes.add_argument("--check-groups", action="store_true", help="Test ID isolation with a lookup control")
     args = parser.parse_args()
+    if args.check_groups:
+        check_groups()
+        return
     # Four fictional subjects, each looking left (7), ahead (0) and right (3).
     rows, features = [], []
     for subject, bias in zip("ABCD", (-0.15, -0.05, 0.05, 0.15)):

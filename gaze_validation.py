@@ -9,7 +9,17 @@ from torch.utils.data import DataLoader, TensorDataset
 def read_labels(paths, csv_path="labels.csv"):
     """Return nine-way one-hot labels and optional group IDs in image order."""
     with Path(csv_path).open(encoding="utf-8-sig", newline="") as source:
-        rows = list(csv.DictReader(source))
+        reader = csv.DictReader(source)
+        fields = [field.strip() for field in reader.fieldnames or []]
+        required = {"filename", "direction"}
+        if len(fields) != len(set(fields)) or set(fields) not in (required, required | {"group"}):
+            raise ValueError("Use filename,direction or filename,direction,group as the CSV header")
+        reader.fieldnames = fields
+        rows = []
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"Wrong number of fields on CSV line {reader.line_num}")
+            rows.append(row)
     table = {row["filename"]: row for row in rows}
     names = [Path(path).name for path in paths]
     if not names or len(set(names)) != len(names) or len(table) != len(rows) or set(names) != set(table):
@@ -17,10 +27,12 @@ def read_labels(paths, csv_path="labels.csv"):
     labels = torch.tensor([int(table[name]["direction"]) for name in names])
     if not ((labels >= 0) & (labels < 9)).all():
         raise ValueError("Directions must be integers from 0 to 8")
-    groups = [table[name].get("group", "").strip() for name in names]
-    if any(groups) and not all(groups):
-        raise ValueError("Specify a group for every image or omit all group IDs")
-    return torch.nn.functional.one_hot(labels, num_classes=9).float(), groups if any(groups) else None
+    groups = None
+    if "group" in fields:
+        groups = [table[name]["group"].strip() for name in names]
+        if not all(groups):
+            raise ValueError("Specify a group for every image or omit the group column")
+    return torch.nn.functional.one_hot(labels, num_classes=9).float(), groups
 
 
 def held_out_predictions(features, targets, fit_predict, *, groups=None, folds=5, seed=42):

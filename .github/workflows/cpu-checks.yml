@@ -1,0 +1,30 @@
+name: Gaze evaluation on CPU
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3'
+          python -m pip install -r requirements-check.txt
+          python -m pip check
+      - run: python -m unittest -v test_gaze_validation
+      - run: python demo_gaze.py
+      - name: Verify the README diagram
+        run: python demo_gaze.py --svg | diff -u docs/subject-splits.svg -

@@ -1,8 +1,28 @@
 # Face, Iris, and Gaze Estimation
 
-Notebook-based face and eye analysis experiments using MediaPipe and L2CS-Net. The repository covers landmark detection, iris geometry, depth estimation, and gaze prediction in a structured, notebook-first format.
+Three notebooks take you from facial landmarks to iris geometry and gaze prediction. You can also check how Part 3 separates subjects using synthetic data on a CPU.
 
-![thumbnail](thumbnail.png)
+![Four synthetic subjects are evaluated one at a time. Each subject supplies three samples.](docs/subject-splits.svg)
+
+## Try the evaluation without images
+
+Run these commands from the repository root with Python 3.12 on macOS or Linux. The [demo](demo_gaze.py) uses a temporary CSV and twelve synthetic offsets. It never opens a camera, reads a face image or downloads a model.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+# On Linux, install the CPU build before resolving the other requirements.
+if [ "$(uname -s)" = Linux ]; then
+  python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3'
+fi
+python -m pip install -r requirements-check.txt
+python demo_gaze.py
+python -m unittest -v test_gaze_validation
+```
+
+Each fictional subject has three offsets representing left, center and right. For each held-out subject, a nearest-neighbour rule uses only the other three subjects' offsets. The CSV rows are reversed to check that labels still match by filename.
+
+The demo should report `12 rows checked once | 0 shared subjects per fold`. This checks the split and prediction order. It does not measure real gaze accuracy. To regenerate the diagram, run `python demo_gaze.py --svg > subject-splits.svg`.
 
 ## Notebook guide
 
@@ -12,20 +32,23 @@ Notebook-based face and eye analysis experiments using MediaPipe and L2CS-Net. T
 | [`part2_iris_analysis.ipynb`](part2_iris_analysis.ipynb) | Iris analysis and distance estimation | Pinhole-camera geometry, iris ellipse fitting, depth estimation |
 | [`part3_gaze_estimation.ipynb`](part3_gaze_estimation.ipynb) | Gaze estimation | L2CS-Net inference plus landmark-derived regression features |
 
-## Check evaluation on CPU
+<details>
+<summary>Original notebook preview</summary>
 
-Start in the repository root with Python 3.12. The checks use synthetic tensors to verify split isolation, prediction order and label matching. They require no face images or model downloads.
+![Notebook preview](thumbnail.png)
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-check.txt
-python -m unittest -v test_gaze_validation
-```
+</details>
 
 ## Run the notebooks
 
-Install `requirements-notebooks.txt` in the same environment and run `jupyter lab`. Place your PNG files in `images/`. The original illustration grids index 19 images. The setup cell fetches the Face Landmarker task if the file is missing. For the optional L2CS section of Part 3, install [L2CS-Net](https://github.com/Ahmednull/L2CS-Net) and supply a trusted `L2CSNet_gaze360.pkl`. Skip that section to use only the landmark regressors.
+Use only images you have permission to process. Put your PNG files in `images/` and prepare `labels.csv` for Part 3. In the same environment, run
+
+```bash
+python -m pip install -r requirements-notebooks.txt
+jupyter lab
+```
+
+The original illustration grids index 19 images. The setup cell fetches the Face Landmarker task if the file is missing. For the optional L2CS section of Part 3, install [L2CS-Net](https://github.com/Ahmednull/L2CS-Net) and supply a trusted `L2CSNet_gaze360.pkl`. To use only the landmark regressors, skip the L2CS imports, pipeline and example grids. The final head-pose cell is a sketch with placeholder points.
 
 The notebooks use MediaPipe 0.10.21 for its legacy drawing API. Some Apple Silicon installations report an x86_64 wheel tag even when the native module contains an arm64 slice. To check that your Python environment can import the required API, run `python -c "from mediapipe import solutions, Image"`.
 
@@ -38,7 +61,9 @@ filename,direction,group
 3.png,7,B
 ```
 
-Use only the columns shown above. Assign the same nonempty group ID to all images of one subject and include at least two subjects for evaluation. To split by image only, remove the entire `group` column. This can put images of the same subject in both training and evaluation. Blank group IDs, duplicate headers and unexpected columns are rejected. The linear and nonlinear models share the same deterministic folds, with each image held out once. The original 19 labels cover only five directions. These experiments cannot establish accuracy across all nine directions.
+Use only the columns shown above. Assign the same nonempty group ID to all images of one subject and include at least two subjects for evaluation. To split by image only, remove the entire `group` column. This can put images of the same subject in both training and evaluation. Blank group IDs, duplicate headers and unexpected columns are rejected.
+
+The linear and nonlinear models share the same deterministic folds, with each image held out once. The original 19 labels cover only five directions. These experiments cannot establish accuracy across all nine directions.
 
 ## References
 

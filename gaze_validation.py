@@ -1,5 +1,7 @@
 """Filename-aligned labels and held-out predictions for the landmark notebook."""
 import csv
+import math
+from numbers import Integral, Real
 from pathlib import Path
 
 import torch
@@ -35,12 +37,45 @@ def read_labels(paths, csv_path="labels.csv"):
     return torch.nn.functional.one_hot(labels, num_classes=9).float(), groups
 
 
+def _subject_ids(groups):
+    """Use scalar values as keys. Iterating a tensor yields distinct tensor objects."""
+    if isinstance(groups, torch.Tensor):
+        if groups.ndim == 2 and groups.shape[1] == 1:
+            groups = groups[:, 0]
+        if groups.ndim != 1:
+            raise ValueError("Provide one group ID per row, shaped [N] or [N, 1]")
+        groups = groups.detach().cpu().tolist()
+    if isinstance(groups, (str, bytes)):
+        raise TypeError("Provide a sequence of group IDs, not a single string")
+
+    values = []
+    for value in groups:
+        if isinstance(value, torch.Tensor):
+            if value.numel() != 1:
+                raise ValueError("Each group ID must be a scalar")
+            value = value.item()
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError("Group IDs cannot be blank")
+        elif not isinstance(value, Real) or (not isinstance(value, Integral) and not math.isfinite(value)):
+            raise ValueError("Use nonempty text or finite numeric group IDs")
+        if values and isinstance(value, str) != isinstance(values[0], str):
+            raise ValueError("Do not mix text and numeric group IDs")
+        values.append(value)
+    return values
+
+
 def held_out_predictions(features, targets, fit_predict, *, groups=None, folds=5, seed=42):
-    """Fit separately for each split, preserving input order in the result."""
+    """Fit once per split, keeping every subject together and restoring input order.
+
+    Use text or numeric IDs. A tensor must be shaped [N] or [N, 1].
+    Omitting groups explicitly selects a per-image split.
+    """
     n = len(features)
-    if len(targets) != n or (groups is not None and len(groups) != n):
+    groups = list(range(n)) if groups is None else _subject_ids(groups)
+    if len(targets) != n or len(groups) != n:
         raise ValueError("Feature, label and group counts must match")
-    groups = list(range(n)) if groups is None else list(groups)
     unique = list(dict.fromkeys(groups))
     folds = min(folds, len(unique))
     if folds < 2:

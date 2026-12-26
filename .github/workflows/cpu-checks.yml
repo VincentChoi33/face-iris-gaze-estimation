@@ -26,5 +26,6 @@ jobs:
           python -m pip check
       - run: python -m unittest -v test_gaze_validation
       - run: python demo_gaze.py
+      - run: python demo_gaze.py --check-groups
       - name: Verify the README diagram
         run: python demo_gaze.py --svg | diff -u docs/subject-splits.svg -

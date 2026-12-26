@@ -79,5 +79,60 @@ class GazeValidationTests(unittest.TestCase):
                 read_labels(["a.png"], csv_path)
 
 
+class SubjectIdTests(unittest.TestCase):
+    """Use row indices as an independent key, never as a model feature."""
+
+    def splits(self, groups, n, *, folds=5):
+        ids = torch.arange(n).view(-1, 1).float()
+        observed = []
+
+        def record(train, test):
+            train_ids = train.dataset.tensors[0][:, 0].tolist()
+            test_ids = test[:, 0].tolist()
+            self.assertEqual(sorted(train_ids + test_ids), list(range(n)))
+            observed.append(tuple(int(i) for i in test_ids))
+            return test.clone()
+
+        output = held_out_predictions(ids, ids, record, groups=groups, folds=folds)
+        torch.testing.assert_close(output, ids)
+        self.assertEqual(sorted(i for fold in observed for i in fold), list(range(n)))
+        return observed
+
+    def test_tensor_and_list_have_identical_subject_folds(self):
+        ids = [8, 3, 1, 7] * 3
+        vector = torch.tensor(ids)
+        expected = {(0, 4, 8), (1, 5, 9), (2, 6, 10), (3, 7, 11)}
+        reference = self.splits(ids, 12, folds=4)
+        self.assertEqual(set(reference), expected)
+        for groups in (vector, vector[:, None], list(vector), vector.float(), list(map(str, ids))):
+            with self.subTest(groups=groups):
+                self.assertEqual(self.splits(groups, 12, folds=4), reference)
+
+    def test_unique_count_uses_values_and_preserves_large_integers(self):
+        ids = [2**54, 2**54 + 1, 2**54 + 1, 2**54, 2**54 + 1]
+        self.assertEqual(set(self.splits(torch.tensor(ids), 5)), {(0, 3), (1, 2, 4)})
+        self.assertEqual(set(self.splits(["A", " B ", "A ", "B"], 4)), {(0, 2), (1, 3)})
+
+    def test_single_subject_and_invalid_ids_fail_before_fitting(self):
+        data = torch.arange(4).float().view(-1, 1)
+
+        def never_fit(*args):
+            self.fail("Invalid subject IDs reached the fit callback")
+
+        for groups in (
+            torch.ones(4), torch.tensor([0, 1, 2]), torch.zeros(4, 2), torch.tensor(1),
+            torch.tensor([1.0, 2.0, float("nan"), 2.0]), [1, 2, float("inf"), 2],
+            ["A", "B", " ", "C"], [1, None, 2, 3], ["1", 1, "2", 2],
+        ):
+            with self.subTest(groups=groups), self.assertRaises(ValueError):
+                held_out_predictions(data, data, never_fit, groups=groups)
+
+        with self.assertRaisesRegex(TypeError, "sequence"):
+            held_out_predictions(data, data, never_fit, groups="ABCD")
+
+    def test_omitted_groups_still_split_by_image(self):
+        self.assertEqual(set(self.splits(None, 4)), {(0,), (1,), (2,), (3,)})
+
+
 if __name__ == "__main__":
     unittest.main()

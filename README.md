@@ -38,7 +38,7 @@ filename,direction,group
 3.png,7,B
 ```
 
-Use the same group ID for every image of one subject. At least two groups are required when the column is present. Omit it to split by image only. The linear and nonlinear models share the same deterministic folds, with each image held out once. The original 19 labels cover only five directions. These experiments cannot establish accuracy across all nine directions.
+Use only the columns shown above. Assign the same nonempty group ID to all images of one subject and include at least two subjects for evaluation. To split by image only, remove the entire `group` column. This can put images of the same subject in both training and evaluation. Blank group IDs, duplicate headers and unexpected columns are rejected. The linear and nonlinear models share the same deterministic folds, with each image held out once. The original 19 labels cover only five directions. These experiments cannot establish accuracy across all nine directions.
 
 ## References
 

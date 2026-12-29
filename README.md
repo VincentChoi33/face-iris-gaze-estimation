@@ -13,11 +13,12 @@ Run these commands from the repository root with Python 3.12 on macOS or Linux. 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-# On Linux, install the CPU build before resolving the other requirements.
+# On Linux, take only torch from its CPU index. Resolve its dependencies on PyPI below.
 if [ "$(uname -s)" = Linux ]; then
-  python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3'
+  python -m pip install --no-deps --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3'
 fi
 python -m pip install -r requirements-check.txt
+python -m pip check
 python demo_gaze.py
 python -m unittest -v test_gaze_validation
 ```
@@ -83,7 +84,13 @@ jupyter lab
 
 The original illustration grids index 19 images. The setup cell fetches the Face Landmarker task if the file is missing. For the optional L2CS section of Part 3, install [L2CS-Net](https://github.com/Ahmednull/L2CS-Net) and supply a trusted `L2CSNet_gaze360.pkl`. To use only the landmark regressors, skip the L2CS imports, pipeline and example grids. The final head-pose cell is a sketch with placeholder points.
 
-The notebooks use MediaPipe 0.10.21 for its legacy drawing API. Some Apple Silicon installations report an x86_64 wheel tag even when the native module contains an arm64 slice. To check that your Python environment can import the required API, run `python -c "from mediapipe import solutions, Image"`.
+Use Python 3.12 for the notebooks. MediaPipe 1.5.0 provides the drawing
+helpers and connection lists under `mediapipe.tasks.python.vision`.
+To check the imports without a task file or photos, run
+
+```bash
+python -c "from mediapipe.tasks.python.vision import FaceLandmarksConnections, drawing_styles, drawing_utils"
+```
 
 Part 3 reads a local `labels.csv` with one row per image, matched by filename. Direction 0 means center. Directions 1 through 8 run clockwise from up. For example, the following three rows show two subjects.
 
